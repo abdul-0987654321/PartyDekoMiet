@@ -93,7 +93,7 @@ function sinceLabel(iso) {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
   const mins = Math.max(0, Math.round((Date.now() - d.getTime()) / 60000));
-  const clock = d.toLocaleTimeString(LANG === 'en' ? 'en-GB' : 'de-CH', { hour: '2-digit', minute: '2-digit' });
+  const clock = d.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
   return `${t('roster_since')} ${clock} · ${mins} min`;
 }
 

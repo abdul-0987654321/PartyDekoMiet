@@ -132,7 +132,7 @@ function shortTime(iso) {
   if (!iso) return '';
   const d = new Date(iso), now = new Date();
   const sameDay = d.toDateString() === now.toDateString();
-  const loc = LANG === 'en' ? 'en-GB' : 'de-CH';
+  const loc = locale();
   return sameDay ? d.toLocaleTimeString(loc, { hour:'2-digit', minute:'2-digit' })
                  : d.toLocaleDateString(loc, { day:'2-digit', month:'2-digit' });
 }
@@ -167,7 +167,7 @@ async function openChat(jid) {
 
   let lastDay = '';
   const html = (d.messages || []).map((m) => {
-    const day = m.at ? new Date(m.at).toLocaleDateString(LANG === 'en' ? 'en-GB' : 'de-CH', { weekday:'short', day:'2-digit', month:'2-digit' }) : '';
+    const day = m.at ? new Date(m.at).toLocaleDateString(locale(), { weekday:'short', day:'2-digit', month:'2-digit' }) : '';
     const sep = day && day !== lastDay ? `<div class="daysep">${esc(day)}</div>` : '';
     lastDay = day || lastDay;
     const dir = m.direction === 'in' ? 'in' : 'out';

@@ -51,7 +51,7 @@ function todayIso() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 const isoOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-const LOCALE = () => (LANG === 'en' ? 'en-GB' : 'de-CH');
+const LOCALE = () => locale();
 
 /** Every day shown in the grid: the month, padded to whole weeks from Monday. */
 function monthDays(ref) {

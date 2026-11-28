@@ -30,7 +30,7 @@ const STATUS_TXT = { PENDING: 'b_s_pending', CONFIRMED: 'b_s_confirmed', CANCELL
 function day(iso) {
   if (!iso) return '–';
   const d = new Date(iso + 'T12:00:00');
-  return d.toLocaleDateString(LANG === 'en' ? 'en-GB' : 'de-CH', { weekday: 'short', day: '2-digit', month: '2-digit' });
+  return d.toLocaleDateString(locale(), { weekday: 'short', day: '2-digit', month: '2-digit' });
 }
 
 /** Days from today, for a date like 2026-10-17. Negative is in the past. */

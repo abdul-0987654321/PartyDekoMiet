@@ -350,6 +350,189 @@ const T = {
     no_appointments: 'No appointment requests yet.',
     save_err: 'Could not save',
   },
+
+  /**
+   * Brazilian Portuguese.
+   *
+   * The owner asked for it because he does not read German well, and a manual
+   * in his language explaining screens he cannot read would have been half a
+   * job. The WhatsApp wording follows the Brazilian app - "Aparelhos
+   * conectados", "Mensagem para voce mesmo" - because that is what he will
+   * actually see on his phone while following an instruction.
+   *
+   * This is the dashboard only. The bot already answers customers in whatever
+   * language they write in, and nothing on that side is touched.
+   */
+  pt: {
+    nav_status: 'Status', nav_settings: 'Configurações', nav_whatsapp: 'WhatsApp', nav_bookings: 'Reservas',
+    nav_calendar: 'Agenda',
+    roster_title: 'Quem está em atendimento', roster_busy: 'Ocupada', roster_free: 'Livre',
+    roster_since: 'desde', roster_set_busy: 'Marcar como ocupada', roster_set_free: 'Marcar como livre',
+    roster_no_number: 'sem número próprio',
+    cal_title: 'Agenda', cal_block: 'Bloquear horário', cal_free: 'Nada neste dia.',
+    cal_allday: 'Dia inteiro', cal_date: 'Data', cal_whole_day: 'Dia inteiro',
+    cal_whole_day_help: 'Bloquear o dia inteiro', cal_from_to: 'Das – às',
+    cal_note: 'Observação', cal_note_ph: 'ex.: férias, particular, fechado',
+    cal_unblock_confirm: 'Remover este bloqueio?',
+    cal_src_here: 'Os agendamentos ficam aqui no painel – o Google Agenda não é necessário.',
+    cal_src_google: 'Os agendamentos ficam no seu Google Agenda.',
+    cal_use_local: 'Passar para a agenda do painel',
+    cal_use_local_confirm: 'Manter os próximos agendamentos no painel em vez do Google Agenda? Os registros já existentes no Google permanecem onde estão.',
+    cal_use_local_done: 'Pronto – a agenda agora funciona aqui no painel.',
+    cal_intro: 'Todos os agendamentos e todos os horários bloqueados. O que está aqui é o que o bot enxerga – ele nunca oferece um horário já ocupado.',
+    st_pending: 'Em aberto', st_confirmed: 'Confirmado',
+    nav_more: 'Mais',
+    nav_numbers: 'Números',
+    biz_pick: 'Escolher o número',
+    n_intro: 'Cada profissional pode ter o seu próprio número de WhatsApp. Os clientes escrevem direto para ela, e ela vê apenas as suas conversas e os seus agendamentos.',
+    n_name: 'Nome deste número',
+    n_name_help: 'É assim que o aparelho aparece no celular dela em "Aparelhos conectados". O primeiro nome costuma ser o melhor.',
+    n_for: 'Pertence a',
+    n_for_none: 'Ainda não atribuído a ninguém',
+    n_for_help: 'Neste número o bot fala somente sobre ela, além dos serviços que todas oferecem.',
+    n_alerts_here: 'Os avisos vão para o celular em que este número está conectado.',
+    n_alerts_offline: 'Os avisos vão para o celular em que este número está conectado – assim que ele estiver conectado.',
+    n_left: '{used} de {max} números em uso. Restam {left}.',
+    n_full: 'Os {max} números estão todos em uso. Remova um para adicionar outro.',
+    n_connect: 'Conectar',
+    n_open: 'Abrir o código QR',
+    n_connected: 'Conectado',
+    n_offline: 'Não conectado',
+    n_builtin: 'Fixo no sistema',
+    n_none: 'Ainda não há um número separado para nenhuma profissional.',
+    n_delete_confirm: 'Remover este número? Ele será desconectado e o acesso apagado. As conversas são mantidas.',
+    tech_details: 'Dados técnicos',
+    logout: 'Sair', save: 'Salvar', saving: 'Salvando…', saved: 'Salvo', reset: 'Desfazer',
+    refresh: 'Atualizar', loading: 'Carregando…', none: 'nenhum', yes: 'sim', no: 'não',
+    unreachable: 'Servidor fora de alcance.',
+    bot: 'Bot', whatsapp: 'WhatsApp', storage: 'Armazenamento (Google Sheet)', pending_writes: 'Gravações pendentes',
+    last_saved: 'Salvo pela última vez', started: 'Iniciado', memory: 'Memória', catalog: 'Catálogo', calendar: 'Agenda',
+    model: 'Modelo de IA', openai_key: 'Chave da OpenAI', knowledge: 'Base de conhecimento', owner_number: 'Número do responsável',
+    paused_chats: 'Conversas pausadas', products: 'produtos', never: 'nunca',
+    ready: 'pronto', starting: 'iniciando…', connected: 'conectado', set: 'definido', missing: 'faltando',
+    not_wired: 'ainda não ligado', not_configured: 'ainda não configurado', error: 'erro',
+    g_bot: 'Comportamento do bot', g_contacts: 'Contatos', g_business: 'Empresa', g_shop: 'Loja',
+    g_calendar: 'Agenda', g_studio: 'Studio', g_dashboard: 'Painel',
+    src_env: 'do .env', src_dashboard: 'alterado aqui', src_default: 'padrão',
+    settings_intro: 'Apenas o que realmente muda no dia a dia. As alterações valem imediatamente, sem nova publicação. Tudo o que é técnico – regras, endereços, agenda, chaves – fica no Render.',
+    qr_title: 'Conectar o WhatsApp', qr_scan: 'Leia o código QR com o WhatsApp: Configurações → Aparelhos conectados → Conectar um aparelho.',
+    qr_wait: 'Aguardando um código QR…', qr_connected: 'Conectado. Nenhum código QR é necessário.',
+    wa_blocked: 'Bloqueado', qr_blocked: 'O WhatsApp recusou várias tentativas de conexão seguidas. As tentativas automáticas foram interrompidas para o número não ser penalizado ainda mais. Espere algumas horas e clique em "Conectar" abaixo.',
+    connect: 'Conectar', relink: 'Reconectar (novo QR)', relink_confirm: 'Deseja mesmo desconectar? Será preciso ler um novo código QR.',
+    no_bookings: 'Ainda não há pedidos de reserva.',
+    b_id: 'Nº', b_status: 'Status', b_customer: 'Cliente', b_product: 'Conjunto', b_pickup: 'Retirada', b_return: 'Devolução', b_created: 'Criado em',
+    b_today: 'Hoje', b_tomorrow: 'Amanhã', b_past: 'Passado',
+    cal_hint: 'Compartilhe a agenda com:', copy: 'Copiar', copied: 'Copiado ✓',
+    g_calendar_access: 'Acesso à agenda',
+    alerts_where_title: 'Para onde vão os avisos',
+    alerts_where_to: 'Enviados para',
+    alerts_where_help: 'É o celular em que este número está conectado. Não há nada a preencher: quem lê o código QR recebe os avisos. Eles chegam na conversa do próprio celular ("Mensagem para você mesmo").',
+    alerts_where_offline: 'Este número não está conectado, então nenhum aviso está saindo no momento. Conecte-o na página Números.',
+    cal_not_ready: 'O acesso à agenda ainda não foi configurado (falta GOOGLE_SERVICE_ACCOUNT_JSON_B64 no Render). Fale com o desenvolvedor.',
+    cal_steps: '1) Crie uma nova agenda no Google (calendar.google.com). 2) Configurações e compartilhamento → Compartilhar com pessoas específicas → cole este endereço → escolha "Fazer alterações nos eventos" → Enviar. 3) Mais abaixo, em "Integrar agenda", copie o ID da agenda e repasse – ele é inserido no Render (GOOGLE_CALENDAR_ID para a PartyDekoMiet, STUDIO_CALENDAR_ID para o Studio).',
+    nav_chats: 'Conversas', tab_qr: 'Código QR', tab_pair: 'Com número',
+    pair_title: 'Conectar com um número de telefone',
+    pair_hint: 'Digite o número do celular do bot (formato internacional, sem +). Depois, no celular: WhatsApp → Configurações → Aparelhos conectados → Conectar um aparelho → "Conectar com número de telefone".',
+    pair_btn: 'Pedir código', pair_wait: 'Solicitando o código…',
+    pair_enter: 'Digite este código no celular:', pair_cancel: 'Cancelar',
+    chat_none: 'Ainda não há conversas.', chat_pick: 'Escolha uma conversa à esquerda.',
+    chat_send: 'Enviar', chat_ph: 'Escreva uma mensagem…',
+    chat_paused: 'Bot pausado', chat_back: 'Voltar',
+    chat_sent_note: 'Escrever aqui pausa o bot nesta conversa.',
+    resume_bot: 'Reativar o bot',
+    nav_test: 'Teste', test_intro: 'Converse com o bot de verdade, sem o WhatsApp. Os clientes nunca veem isto.',
+    test_try: 'Experimente:', test_who: 'Cliente de teste', test_sub: 'apenas teste, não é uma conversa real',
+    test_reset: 'Recomeçar', test_tools: 'Ferramentas usadas',
+    test_blocked: 'resposta bloqueada pelas regras', test_handoff: 'passado para uma pessoa',
+    test_other: 'outra empresa – repassado',
+    hero_on: 'O bot está ativo', hero_off: 'O bot está desligado',
+    hero_on_sub: 'Os clientes recebem respostas automaticamente.',
+    hero_off_sub: 'As mensagens são lidas, mas não respondidas.',
+    hero_nowa: 'WhatsApp não conectado',
+    hero_nowa_sub: 'Conecte primeiro o celular, aí o bot pode responder.',
+    hero_boot: 'Iniciando…', hero_boot_sub: 'Um momento, o bot está subindo.',
+    q_test: 'Testar o bot', q_chats: 'Ler conversas', q_book: 'Reservas', q_appt: 'Agendamentos', q_set: 'Configurações',
+    link_wa: 'Conectar agora', problems: 'A fazer', all_good: 'Está tudo configurado.',
+    fix_sheet: 'Conectar a planilha do Google (SHEET_SECRET)',
+    fix_key: 'Adicionar a chave da OpenAI',
+    fix_cal: 'Configurar a agenda',
+    fix_owner: 'Adicionar o número do responsável',
+    fix_wa: 'Conectar o celular do WhatsApp',
+    fix_ai: 'A chave da OpenAI está sendo recusada – defina uma nova no Render',
+    ai_ok: 'respondendo', ai_bad: 'falhando',
+    b_action: 'Mudar status', b_confirm: 'Confirmar', b_cancel: 'Cancelar', b_pending: 'Voltar para em aberto',
+    b_confirm_q: 'Pagamento recebido? A reserva passará para CONFIRMADA.',
+    b_cancel_q: 'Cancelar esta reserva? O registro na agenda é apagado e os dias ficam livres de novo.',
+    b_clear: 'Apagar canceladas ({n})',
+    b_clear_q: 'Apagar definitivamente {n} registros cancelados? Os agendamentos em aberto e confirmados não são tocados.',
+    b_cal_warn: 'A reserva foi alterada, mas a agenda não pôde ser atualizada:',
+    last_skip: 'Última mensagem não respondida',
+    sk_paused: 'conversa pausada', sk_bot_off: 'bot desligado',
+    sk_rate_limit: 'limite por hora', sk_no_agent: 'sem chave da OpenAI',
+    b_intro: 'Os novos pedidos ficam em aberto até o pagamento chegar na loja. Depois toque em "Confirmar".',
+    b_f_open: 'Em aberto', b_f_conf: 'Confirmadas', b_f_canc: 'Canceladas', b_f_all: 'Todas',
+    b_s_pending: 'Em aberto', b_s_confirmed: 'Confirmada', b_s_cancelled: 'Cancelada',
+    b_open_chat: 'abrir conversa',
+    s_adv: 'Avançado', s_unsaved: 'Alterações não salvas',
+
+    biz_party: 'PartyDeko', biz_studio: 'Studio',
+    lb_ok: 'OK', lb_yes: 'Sim, continuar', lb_cancel: 'Cancelar',
+    setup: 'Configuração inicial', setup_done_title: 'Configuração concluída', su_optional: '(opcional)',
+    su_location: 'Adicionar um endereço',
+    su_service: 'Adicionar serviços com duração e preço',
+    su_details: 'Descrever o que cada serviço inclui',
+    su_pro: 'Adicionar as profissionais',
+    su_photo: 'Enviar fotos',
+    su_hours: 'Conectar a agenda',
+    su_alert: 'Definir um número para os avisos',
+    su_wa: 'Conectar o número de WhatsApp',
+    su_faq: 'Responder às perguntas frequentes',
+    nav_faq: 'Perguntas e respostas',
+    empty_add: 'Adicionar agora',
+    no_locations_yet: 'Nenhum endereço adicionado ainda.',
+    no_services_yet: 'Nenhum serviço adicionado ainda.',
+    pick_none: 'Nenhum ainda',
+    add_first: 'Adicione um primeiro',
+    chat_search: 'Buscar', chat_no_match: 'Nada encontrado.',
+    chat_f_all: 'Todas', chat_f_waiting: 'Aguardando', chat_f_paused: 'Pausadas',
+    chat_f_empty: 'Nada aqui no momento.', chat_msgs: 'mensagens',
+    chat_delete: 'Apagar histórico',
+    chat_delete_q: 'Apagar o histórico guardado de {who}? Isso afeta apenas este painel – a conversa continua no WhatsApp.',
+    l_no_address: 'Endereço faltando',
+    s_missing: 'Ainda falta:',
+    s_m_price: 'Preço', s_m_duration: 'Duração', s_m_notes: 'Descrição', s_m_photo: 'Imagem',
+    s_photo_help: 'Uma imagem deste serviço – a sala, a maca, um exemplo. O bot a envia junto quando alguém pergunta sobre este serviço. Não é foto de pessoa: essa vai no perfil dela.',
+    p_no_location: 'Sem endereço', p_no_photo: 'Sem foto',
+    her_number: 'Este número é dela',
+    s_notes_help: 'O que este serviço inclui. É exatamente isto que o bot diz a um cliente que pede detalhes – se ficar vazio, ele dirá que não sabe.',
+    f_intro: 'Suas próprias perguntas e respostas. O bot as usa palavra por palavra – ele não as reescreve.',
+    no_faq: 'Nenhuma pergunta adicionada ainda.',
+    f_question: 'Pergunta do cliente', f_answer_de: 'Resposta (alemão)', f_answer_en: 'Resposta (inglês)',
+    f_q_help: 'Como um cliente perguntaria. Ex.: "Vocês têm estacionamento?"',
+    f_a_help: 'Um idioma já basta – o outro usará a mesma resposta.',
+    nav_appointments: 'Agendamentos', nav_professionals: 'Profissionais', nav_services: 'Serviços', nav_locations: 'Endereços',
+    add: 'Adicionar', edit: 'Editar', delete: 'Apagar', delete_confirm: 'Apagar mesmo?',
+    active: 'Ativo', inactive: 'Inativo', name: 'Nome', photo: 'Foto', upload_photo: 'Enviar foto',
+    p_age: 'Idade', p_languages: 'Idiomas (separados por vírgula)', p_lang_short: 'Idiomas', p_hours: 'Horário de trabalho', p_location: 'Endereço', p_address: 'Endereço',
+    p_whatsapp: 'Número de WhatsApp', p_no_number: 'nenhum',
+    p_whatsapp_help: 'O número dela. Assim ela recebe cada pedido que for para ela e pode responder J para confirmar ou N para recusar. Vazio = ela não recebe nada.',
+    p_location_help: 'Basta digitar. Um endereço novo é criado, um já conhecido é reaproveitado.',
+    p_location_ph: 'ex.: Studio Zurique',
+    p_none_lang: 'nenhum', p_none_hours: 'ainda não informado',
+    p_intro: 'Quem atende: nome, idiomas, foto, horário de trabalho e o endereço onde trabalha. Cada pessoa pode ter o seu próprio número de WhatsApp (veja "Números").',
+    no_professionals: 'Nenhuma profissional ainda.',
+    s_name: 'Serviço', s_for: 'Para', s_for_all: 'Todas as profissionais', s_duration: 'Duração (min)', s_price: 'Preço (CHF)', s_notes: 'Observações',
+    s_intro: 'O que é oferecido, quanto tempo leva e quanto custa. O bot só pode citar estes serviços e só estes preços. "Todas as profissionais" = todas oferecem; uma pessoa selecionada = apenas ela.',
+    s_g_all: 'Todas as profissionais', s_g_own: 'Apenas esta pessoa',
+    no_services: 'Nenhum serviço ainda.',
+    l_name: 'Endereço', l_address: 'Endereço',
+    l_intro: 'Os endereços onde se trabalha. Cada profissional é vinculada a um, e é esse endereço que o bot informa ao cliente.',
+    no_locations: 'Nenhum endereço ainda.',
+    appt_intro: 'Os novos pedidos ficam em aberto até a equipe confirmá-los.',
+    a_professional: 'Profissional', a_service: 'Serviço', a_date: 'Data', a_time: 'Horário',
+    no_appointments: 'Ainda não há pedidos de agendamento.',
+    save_err: 'Não foi possível salvar',
+  },
 };
 
 let LANG = localStorage.getItem('dashLang') || 'de';
@@ -440,7 +623,14 @@ async function fileToBase64(file) {
     reader.readAsDataURL(file);
   });
 }
-const fmtDate = (iso) => (iso ? new Date(iso).toLocaleString(LANG === 'en' ? 'en-GB' : 'de-CH') : t('never'));
+/** The dashboard languages, in the order the switch shows them. */
+const LANGS = [['de', 'DE'], ['en', 'EN'], ['pt', 'PT']];
+const LOCALES = { de: 'de-CH', en: 'en-GB', pt: 'pt-BR' };
+
+/** The date locale for the chosen language. Every page uses this one. */
+const locale = () => LOCALES[LANG] || LOCALES.de;
+
+const fmtDate = (iso) => (iso ? new Date(iso).toLocaleString(locale()) : t('never'));
 
 function setLang(lang) {
   LANG = lang;
@@ -557,9 +747,11 @@ function renderNav(active) {
   // has to follow the switch like the sidebar does.
   const pageKey = links.find(([h]) => h === active)?.[1] || 'nav_status';
   document.title = `${t(pageKey)} – ${brandName()}`;
+  // Built from the list rather than written out, so a fourth language is one
+  // entry here and a block in T, not a hunt through the markup.
   const langBtns = `<span class="langswitch">
-      <button class="${LANG === 'de' ? 'on' : ''}" onclick="setLang('de')">DE</button>
-      <button class="${LANG === 'en' ? 'on' : ''}" onclick="setLang('en')">EN</button>
+      ${LANGS.map(([code, label]) =>
+        `<button class="${LANG === code ? 'on' : ''}" onclick="setLang('${code}')">${label}</button>`).join('')}
     </span>`;
   const bizBtns = `<label class="bizswitch">
       <span class="sr">${t('biz_pick')}</span>

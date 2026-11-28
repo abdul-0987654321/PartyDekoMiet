@@ -47,15 +47,16 @@ const SCHEMA = [
     key: 'botLanguage', group: 'bot', type: 'enum', default: 'dashboard',
     options: ['dashboard', 'auto', 'de', 'en'],
     optionLabels: {
-      dashboard: { de: 'Wie das Dashboard (DE/EN oben) – zum Testen', en: 'Same as the dashboard (DE/EN switch) – for testing' },
-      auto: { de: 'Automatisch: Sprache des Kunden (Live-Betrieb)', en: 'Automatic: the customer\'s language (live use)' },
-      de: { de: 'Immer Deutsch', en: 'Always German' },
-      en: { de: 'Immer Englisch', en: 'Always English' },
+      dashboard: { de: 'Wie das Dashboard (DE/EN oben) – zum Testen', en: 'Same as the dashboard (DE/EN switch) – for testing', pt: 'Igual ao painel – para teste' },
+      auto: { de: 'Automatisch: Sprache des Kunden (Live-Betrieb)', en: 'Automatic: the customer\'s language (live use)', pt: 'Automático: idioma do cliente (uso real)' },
+      de: { de: 'Immer Deutsch', en: 'Always German', pt: 'Sempre alemão' },
+      en: { de: 'Immer Englisch', en: 'Always English', pt: 'Sempre inglês' },
     },
-    label: { de: 'Sprache des Bots', en: 'Bot language' },
+    label: { de: 'Sprache des Bots', en: 'Bot language', pt: 'Idioma do bot' },
     help: {
       de: 'dashboard: der Bot spricht die Sprache, die oben rechts (DE/EN) gewählt ist - zum Testen. auto: antwortet in der Sprache des Kunden (für den Live-Betrieb). de/en: immer diese Sprache.',
       en: 'dashboard: the bot speaks the language chosen top right (DE/EN) - for testing. auto: replies in the customer language (for live use). de/en: always that language.',
+      pt: 'painel: o bot fala o idioma escolhido no canto superior (DE/EN) - para teste. auto: responde no idioma do cliente (uso real). de/en: sempre nesse idioma.',
     },
   },
   {
@@ -121,10 +122,11 @@ const SCHEMA = [
   {
     key: 'otherBusinessKeywords', group: 'bot', type: 'string', default: '',
     placeholder: 'hochzeitsplanung, eventplanung, catering',
-    label: { de: 'Stichwörter für andere Betriebe', en: 'Keywords for other businesses' },
+    label: { de: 'Stichwörter für andere Betriebe', en: 'Keywords for other businesses', pt: 'Palavras-chave de outra empresa' },
     help: {
       de: 'Wenn dieselbe Nummer auch fuer einen anderen Betrieb genutzt wird: Nachrichten mit diesen Woertern beantwortet der Bot NICHT, sondern gibt sie weiter. Mit Komma trennen. Leer = aus.',
       en: 'If the same number is also used for another business: messages containing these words are NOT answered by the bot but handed to a human. Comma separated. Empty = off.',
+      pt: 'Se o mesmo número também for usado por outra empresa: mensagens com estas palavras NÃO são respondidas pelo bot e vão para uma pessoa. Separadas por vírgula. Vazio = desligado.',
     },
   },
   {
@@ -147,10 +149,11 @@ const SCHEMA = [
     // whenever someone asked what the business offers.
     key: 'aboutText', group: 'business', type: 'text', default: '',
     placeholder: 'Wir vermieten Partydekoration in Zürich. Abholung in Zürich, Rückgabe nach drei Tagen.',
-    label: { de: 'Über den Betrieb (eigene Worte)', en: 'About the business (your own words)' },
+    label: { de: 'Über den Betrieb (eigene Worte)', en: 'About the business (your own words)', pt: 'Sobre a empresa (com suas palavras)' },
     help: {
       de: 'Ein paar Zeilen in Ihren eigenen Worten. Der Bot benutzt genau diesen Text, wenn jemand fragt, was Sie anbieten - er zählt dann NICHT die ganze Liste auf. Keine Fragen und Antworten nötig, einfach schreiben.',
       en: 'A few lines in your own words. The bot uses exactly this text when someone asks what you offer - it does NOT read out the whole list. No question-and-answer needed, just write.',
+      pt: 'Algumas linhas com as suas palavras. O bot usa exatamente este texto quando alguém pergunta o que você oferece - ele NÃO lê a lista inteira. Não precisa de pergunta e resposta, é só escrever.',
     },
   },
   {
@@ -244,7 +247,7 @@ const SCHEMA = [
   // ── Shop ─────────────────────────────────────────────────────────────────
   {
     key: 'shopUrl', group: 'shop', type: 'string', default: 'https://partydekomiet.ch', env: 'SHOP_URL',
-    label: { de: 'Shop-Adresse', en: 'Shop URL' },
+    label: { de: 'Shop-Adresse', en: 'Shop URL', pt: 'Endereço da loja' },
   },
   {
     key: 'catalogRefreshHours', advanced: true, group: 'shop', type: 'number', default: 6, min: 1, max: 168, hidden: true,
@@ -278,10 +281,11 @@ const SCHEMA = [
     // same separation customers/chats/faq already keep.
     key: 'studioAboutText', group: 'studio', type: 'text', default: '',
     placeholder: 'Wir sind ein Studio mit mehreren Professionals in Zürich. Termine nach Vereinbarung.',
-    label: { de: 'Über das Studio (eigene Worte)', en: 'About the Studio (your own words)' },
+    label: { de: 'Über das Studio (eigene Worte)', en: 'About the Studio (your own words)', pt: 'Sobre o Studio (com suas palavras)' },
     help: {
       de: 'Ein paar Zeilen in Ihren eigenen Worten - was das Studio ist und was es anbietet. Der Bot antwortet damit kurz, wenn jemand fragt "was bietet ihr an", statt alle Services und Preise aufzuzählen. Keine Fragen und Antworten nötig, einfach schreiben.',
       en: 'A few lines in your own words - what the Studio is and what it offers. The bot uses this to answer "what do you offer" briefly, instead of listing every service and price. No question-and-answer needed, just write.',
+      pt: 'Algumas linhas com as suas palavras - o que é o Studio e o que ele oferece. O bot responde "o que vocês oferecem" com isto, de forma curta, em vez de listar todos os serviços e preços. Não precisa de pergunta e resposta, é só escrever.',
     },
   },
   {
@@ -327,52 +331,57 @@ const SCHEMA = [
     // and midnight is always free. This is the window the code enforces.
     key: 'studioOpenTime', group: 'studio', type: 'string', default: '10:00', env: 'STUDIO_OPEN_TIME',
     placeholder: '10:00',
-    label: { de: 'Studio geöffnet ab', en: 'Studio opens at' },
+    label: { de: 'Studio geöffnet ab', en: 'Studio opens at', pt: 'Studio abre às' },
     help: {
       de: 'Format 10:00. Vor dieser Zeit wird kein Termin angeboten und keiner angelegt. Wer abends arbeitet, traegt z.B. 20:00 und als Schliesszeit 02:00 ein - die Nacht wird korrekt erkannt.',
       en: 'Format 10:00. No appointment is offered or created before this time. For evening work enter e.g. 20:00 with a closing time of 02:00 - a window across midnight is understood.',
+      pt: 'Formato 10:00. Antes deste horário nenhum agendamento é oferecido nem criado. Para trabalho à noite coloque por exemplo 20:00 e fechamento às 02:00 - a virada da meia-noite é entendida.',
     },
   },
   {
     key: 'studioCloseTime', group: 'studio', type: 'string', default: '22:00', env: 'STUDIO_CLOSE_TIME',
     placeholder: '22:00',
-    label: { de: 'Studio geschlossen ab', en: 'Studio closes at' },
+    label: { de: 'Studio geschlossen ab', en: 'Studio closes at', pt: 'Studio fecha às' },
     help: {
       de: 'Format 22:00. Ein Termin muss VOR dieser Zeit zu Ende sein, nicht nur anfangen.',
       en: 'Format 22:00. An appointment must finish before this time, not merely start before it.',
+      pt: 'Formato 22:00. O agendamento precisa TERMINAR antes deste horário, não apenas começar.',
     },
   },
   {
     key: 'studioMinNoticeHours', group: 'studio', type: 'number', default: 1, min: 0, max: 168, env: 'STUDIO_MIN_NOTICE_HOURS',
-    label: { de: 'Mindestvorlauf für Termine (Std.)', en: 'Minimum notice for appointments (hours)' },
+    label: { de: 'Mindestvorlauf für Termine (Std.)', en: 'Minimum notice for appointments (hours)', pt: 'Antecedência mínima para agendar (horas)' },
     help: {
       de: 'Ein Termin kann nicht kuerzer vorher gebucht werden.',
       en: 'An appointment cannot be booked with less notice than this.',
+      pt: 'Não é possível agendar com menos antecedência do que isto.',
     },
   },
   {
     key: 'studioBufferMin', group: 'studio', type: 'number', default: 15, min: 0, max: 180, env: 'STUDIO_BUFFER_MIN',
-    label: { de: 'Pufferzeit zwischen Terminen (Min.)', en: 'Buffer time between appointments (minutes)' },
+    label: { de: 'Pufferzeit zwischen Terminen (Min.)', en: 'Buffer time between appointments (minutes)', pt: 'Intervalo entre agendamentos (minutos)' },
     help: {
       de: 'Zeit zum Wechseln, bevor derselbe Ort/dieselbe Person den naechsten Termin annehmen kann.',
       en: 'Time to change over before the same location/person can take the next appointment.',
+      pt: 'Tempo para a troca antes que o mesmo endereço ou a mesma pessoa possa receber o próximo agendamento.',
     },
   },
   {
     key: 'studioPaymentMode', group: 'studio', type: 'enum', default: 'onsite', env: 'STUDIO_PAYMENT_MODE',
     options: ['onsite', 'advance'],
     optionLabels: {
-      onsite: { de: 'Vor Ort', en: 'On site' },
-      advance: { de: 'Im Voraus', en: 'In advance' },
+      onsite: { de: 'Vor Ort', en: 'On site', pt: 'No local' },
+      advance: { de: 'Im Voraus', en: 'In advance', pt: 'Antecipado' },
     },
-    label: { de: 'Zahlung (Studio)', en: 'Payment (Studio)' },
+    label: { de: 'Zahlung (Studio)', en: 'Payment (Studio)', pt: 'Pagamento (Studio)' },
   },
   {
     key: 'studioCancellationRule', group: 'studio', type: 'string', default: '', env: 'STUDIO_CANCELLATION_RULE',
-    label: { de: 'Stornierungsregel (Studio)', en: 'Cancellation rule (Studio)' },
+    label: { de: 'Stornierungsregel (Studio)', en: 'Cancellation rule (Studio)', pt: 'Regra de cancelamento (Studio)' },
     help: {
       de: 'Z.B. "Bis 2 Stunden vorher kostenlos stornierbar". Leer = der Bot nennt keine Regel.',
       en: 'E.g. "Free cancellation up to 2 hours before". Empty = the bot names no rule.',
+      pt: 'Ex.: "Cancelamento gratuito até 2 horas antes". Vazio = o bot não menciona nenhuma regra.',
     },
   },
   {
@@ -390,9 +399,15 @@ const SCHEMA = [
 
   // ── Dashboard ────────────────────────────────────────────────────────────
   {
-    key: 'dashboardLanguage', group: 'dashboard', type: 'enum', default: 'de', options: ['de', 'en'],
-    optionLabels: { de: { de: 'Deutsch', en: 'German' }, en: { de: 'Englisch', en: 'English' } },
-    label: { de: 'Sprache des Dashboards', en: 'Dashboard language' },
+    key: 'dashboardLanguage', group: 'dashboard', type: 'enum', default: 'de', options: ['de', 'en', 'pt'],
+    optionLabels: {
+      de: { de: 'Deutsch', en: 'German', pt: 'Alemão' },
+      en: { de: 'Englisch', en: 'English', pt: 'Inglês' },
+      // The owner reads Portuguese rather than German, and each professional
+      // picks her own: the language is per person, not per system.
+      pt: { de: 'Portugiesisch', en: 'Portuguese', pt: 'Português' },
+    },
+    label: { de: 'Sprache des Dashboards', en: 'Dashboard language', pt: 'Idioma do painel' },
   },
 ];
 

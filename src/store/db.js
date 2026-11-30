@@ -37,6 +37,27 @@ const CHUNK_SEP = '__';
  * dashboard filters by it, and a row with no tag is treated as 'party' for
  * backward compatibility with data written before this field existed.
  */
+/**
+ * A record's pictures, main one first, however they were saved.
+ *
+ * Three shapes exist in the sheet now: rows written before galleries, which
+ * have a single `photoFileId`; rows written since, which have a comma-joined
+ * `photoFileIds`; and whatever an HTTP caller hands us, which may be an array.
+ * All three read back the same way, and a file id never contains a comma, so
+ * joining and splitting is safe.
+ */
+function photoList(record) {
+  const raw = record.photoFileIds ?? record.photoFileId ?? '';
+  const list = Array.isArray(raw) ? raw : String(raw).split(',');
+  const out = [];
+  for (const id of list) {
+    const clean = String(id).trim();
+    // The same picture twice would be sent to a customer twice.
+    if (clean && !out.includes(clean)) out.push(clean);
+  }
+  return out;
+}
+
 const TABLES = {
   session: { key: 'key', raw: true },
   state: { key: 'key', raw: true },
@@ -110,7 +131,16 @@ const TABLES = {
       age: p.age || '',
       languages: Array.isArray(p.languages) ? p.languages.join(', ') : p.languages || '',
       locationId: p.locationId || '',
-      photoFileId: p.photoFileId || '',
+      // Her gallery, newest intent first: the owner asked for about five
+      // pictures each, not one. Stored comma-joined the same way `languages`
+      // is, because a sheet cell holds a string and nothing else.
+      //
+      // `photoFileId` stays as the FIRST of them. Every reader written before
+      // galleries existed - the bot's tools, the status page, the dashboard -
+      // asks for that one field and keeps working untouched, and a row saved
+      // before today has its single photo read back as a gallery of one.
+      photoFileIds: photoList(p).join(','),
+      photoFileId: photoList(p)[0] || '',
       // Her own WhatsApp number, so an appointment for her reaches her even
       // when the customer wrote to the Studio's main number. Digits only.
       whatsapp: String(p.whatsapp || '').replace(/[^0-9]/g, ''),
@@ -140,7 +170,8 @@ const TABLES = {
       // the work. Separate from a professional's photo: "show me the massage"
       // and "show me Sofia" are different questions and used to get the same
       // answer, which was her face.
-      photoFileId: s.photoFileId || '',
+      photoFileIds: photoList(s).join(','),
+      photoFileId: photoList(s)[0] || '',
       createdAt: s.createdAt,
       updatedAt: s.updatedAt,
     }),
@@ -169,6 +200,11 @@ const TABLES = {
       active: l.active !== false,
       name: l.name,
       address: l.address || '',
+      // A picture of the place itself - the entrance, the street door. A
+      // customer who has been told an address still has to find the building,
+      // and a photo of the door answers that better than a second line of
+      // text. One is enough here; the gallery is for the professionals.
+      photoFileId: l.photoFileId || '',
       createdAt: l.createdAt,
       updatedAt: l.updatedAt,
     }),
@@ -423,4 +459,7 @@ async function getFile(id) {
   return backend.getFile(id);
 }
 
-module.exports = { TABLES, init, get, all, put, remove, flush, status, putFile, getFile, _toFlat: toFlat, _fromFlat: fromFlat };
+module.exports = {
+  TABLES, init, get, all, put, remove, flush, status, putFile, getFile, photoList,
+  _toFlat: toFlat, _fromFlat: fromFlat,
+};

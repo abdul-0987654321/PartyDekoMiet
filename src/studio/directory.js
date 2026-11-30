@@ -19,6 +19,23 @@ function newId(prefix) {
   return `${prefix}${d}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
 }
 
+/**
+ * Write the gallery the way a sheet cell can hold it.
+ *
+ * `db.put` stores the record as given - the table view only shapes what comes
+ * back out - so an array handed in by the HTTP layer would be written to the
+ * sheet as an array and read back as something else entirely. Comma-joined,
+ * exactly like `languages`, and `photoFileId` kept in step so every reader
+ * written before galleries existed still finds the main picture where it
+ * always was.
+ */
+function normalisePhotos(record) {
+  const list = db.photoList(record);
+  record.photoFileIds = list.join(',');
+  record.photoFileId = list[0] || '';
+  return record;
+}
+
 function nowIso() {
   return new Date().toISOString();
 }
@@ -104,6 +121,19 @@ async function updateProfessional(id, patch) {
       ? patch.languages
       : String(patch.languages || '').split(',').map((s) => s.trim()).filter(Boolean);
   }
+  // Either field may arrive. The gallery wins when it is given. A bare
+  // `photoFileId` - what the edit form and everything written before galleries
+  // sends - means "this is the main picture", so it moves to the front and the
+  // rest of her gallery stays; empty means the main one goes and the next
+  // takes its place. Reading `photoFileIds` first without this would have made
+  // the old path a silent no-op.
+  if (patch.photoFileIds === undefined && patch.photoFileId !== undefined) {
+    const have = db.photoList(existing);
+    next.photoFileIds = patch.photoFileId
+      ? [patch.photoFileId, ...have.filter((f) => f !== patch.photoFileId)]
+      : have.slice(1); // cleared: the main one goes, the next takes its place
+  }
+  if (patch.photoFileIds !== undefined || patch.photoFileId !== undefined) normalisePhotos(next);
   next.updatedAt = nowIso();
   db.put('professionals', next);
   await db.flush();
@@ -158,6 +188,7 @@ async function updateService(id, patch) {
   const next = { ...existing, ...patch };
   const problem = validateService(next);
   if (problem) return { ok: false, error: problem };
+  if (patch.photoFileIds !== undefined || patch.photoFileId !== undefined) normalisePhotos(next);
   next.updatedAt = nowIso();
   db.put('services', next);
   await db.flush();
@@ -192,6 +223,10 @@ async function createLocation(args) {
     active: args.active !== false,
     name: String(args.name).trim(),
     address: args.address || '',
+    // Set explicitly rather than left undefined: reads come straight from the
+    // cache, so a field the create skips stays undefined until the record has
+    // been round-tripped through the sheet once.
+    photoFileId: args.photoFileId || '',
     createdAt: nowIso(),
     updatedAt: nowIso(),
   };

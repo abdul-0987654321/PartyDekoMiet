@@ -144,8 +144,9 @@ function formHtml(p) {
     <div class="field"><label>${t('p_hours')}</label><input type="text" id="f_workingHours" value="${esc(p?.workingHours || '')}" placeholder="Mo-Fr 10-18"></div>
     <div class="field"><label class="check"><input type="checkbox" id="f_active" ${p?.active !== false ? 'checked' : ''}> ${t('active')}</label></div>
     <div class="field"><label>${t('photo')}</label>
-      <input type="file" id="f_photo" accept="image/*">
-      ${p?.photoFileId ? `<div style="margin-top:8px"><img src="/api/studio/photo/${esc(p.photoFileId)}" style="max-height:100px;border-radius:8px"></div>` : ''}
+      <p class="help">${t('p_gallery_help')}</p>
+      <input type="file" id="f_photo" accept="image/*" multiple>
+      ${p ? galleryHtml(p) : ''}
     </div>
     <div class="actions inline">
       <button class="primary" id="f_save">${t('save')}</button>
@@ -193,13 +194,61 @@ async function save() {
   if (!res.ok) { $('f_msg').textContent = ''; $('alerts').innerHTML = `<p class="banner err">${esc(res.error || t('save_err'))}</p>`; return; }
 
   const id = res.professional.id;
-  const file = $('f_photo').files[0];
-  if (file) {
+  // One at a time, not all at once: each picture is a separate upload through
+  // the client's Apps Script, and firing five in parallel is how that starts
+  // refusing them.
+  const files = [...$('f_photo').files];
+  for (const [i, file] of files.entries()) {
+    $('f_msg').textContent = `${t('saving')} ${i + 1}/${files.length}`;
     const base64 = await fileToBase64(file);
-    await api(`/api/studio/professionals/${encodeURIComponent(id)}/photo`, { method: 'POST', body: { name: file.name, mimeType: file.type, base64 } });
+    const up = await api(`/api/studio/professionals/${encodeURIComponent(id)}/photo`,
+      { method: 'POST', body: { name: file.name, mimeType: file.type, base64 } });
+    if (!up.ok) {
+      $('f_msg').textContent = '';
+      $('alerts').innerHTML = `<p class="banner err">${esc(up.error || t('save_err'))}</p>`;
+      break;
+    }
   }
   $('alerts').innerHTML = '';
   closeForm();
+  refresh();
+}
+
+/**
+ * Her gallery inside the edit form.
+ *
+ * The first picture is the one the bot sends when it sends one, so it is
+ * labelled rather than left for the owner to guess, and any other can be
+ * promoted with one tap.
+ */
+function galleryHtml(p) {
+  const ids = String(p.photoFileIds || p.photoFileId || '').split(',').map((s) => s.trim()).filter(Boolean);
+  if (!ids.length) return '';
+  return `<div class="gallery">${ids.map((fid, i) => `
+    <figure class="${i === 0 ? 'main' : ''}">
+      <img src="/api/studio/photo/${esc(fid)}" alt="">
+      <figcaption>
+        ${i === 0
+          ? `<span class="pill ok">${t('photo_main')}</span>`
+          : `<button class="link" onclick="makeMain('${esc(p.id)}','${esc(fid)}')">${t('photo_make_main')}</button>`}
+        <button class="link danger" onclick="dropPhoto('${esc(p.id)}','${esc(fid)}')">${t('delete')}</button>
+      </figcaption>
+    </figure>`).join('')}</div>`;
+}
+
+async function makeMain(id, fileId) {
+  const res = await api(`/api/studio/professionals/${encodeURIComponent(id)}/photo/${encodeURIComponent(fileId)}/main`, { method: 'POST' });
+  if (!res.ok) { await say(res.error || t('save_err')); return; }
+  rows = (await api('/api/studio/professionals')).professionals || rows;
+  openForm(rows.find((x) => x.id === id));
+}
+
+async function dropPhoto(id, fileId) {
+  if (!(await ask(t('photo_delete_q')))) return;
+  const res = await api(`/api/studio/professionals/${encodeURIComponent(id)}/photo/${encodeURIComponent(fileId)}`, { method: 'DELETE' });
+  if (!res.ok) { await say(res.error || t('save_err')); return; }
+  rows = (await api('/api/studio/professionals')).professionals || rows;
+  openForm(rows.find((x) => x.id === id));
   refresh();
 }
 

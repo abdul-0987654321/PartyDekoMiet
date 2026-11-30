@@ -943,14 +943,54 @@ function createServer({
     // reference photos already travel through this app - see backend-sheets.js
     // putFile/getFile), stored the same private way, then just its file id is
     // kept on the professional record.
+    /**
+     * Her gallery. The owner asked for about five pictures each.
+     *
+     * Adding, not replacing: this used to overwrite the one photo, so a second
+     * upload silently threw the first away. The cap is there because every
+     * picture is fetched back through the client's Apps Script, and a hundred
+     * of them would make his own dashboard crawl.
+     */
+    const MAX_PHOTOS = 10;
+
     app.post('/api/studio/professionals/:id/photo', safe(async (req, res) => {
       const professional = dir.getProfessional(String(req.params.id));
       if (!professional) return res.status(404).json({ ok: false, error: 'professional not found' });
       const { name, mimeType, base64 } = req.body || {};
       if (!base64) return res.status(400).json({ ok: false, error: 'base64 required' });
+
+      const have = db.photoList(professional);
+      if (have.length >= MAX_PHOTOS) {
+        return res.status(400).json({ ok: false, error: `at most ${MAX_PHOTOS} pictures per professional` });
+      }
       const id = await db.putFile(name || 'foto.jpg', mimeType || 'image/jpeg', Buffer.from(base64, 'base64'));
-      const result = await dir.updateProfessional(professional.id, { photoFileId: id });
+      const result = await dir.updateProfessional(professional.id, { photoFileIds: [...have, id] });
       res.json({ ok: true, photoFileId: id, professional: result.professional });
+    }));
+
+    app.delete('/api/studio/professionals/:id/photo/:fileId', safe(async (req, res) => {
+      const professional = dir.getProfessional(String(req.params.id));
+      if (!professional) return res.status(404).json({ ok: false, error: 'professional not found' });
+      const fileId = String(req.params.fileId);
+      const left = db.photoList(professional).filter((f) => f !== fileId);
+      // The file itself stays in the client's Drive. Deleting it from here
+      // would reach into his own storage to destroy something permanently,
+      // over a misclick in a gallery.
+      const result = await dir.updateProfessional(professional.id, { photoFileIds: left });
+      res.json({ ok: true, professional: result.professional });
+    }));
+
+    /** Which picture the bot sends when it sends one: the first. */
+    app.post('/api/studio/professionals/:id/photo/:fileId/main', safe(async (req, res) => {
+      const professional = dir.getProfessional(String(req.params.id));
+      if (!professional) return res.status(404).json({ ok: false, error: 'professional not found' });
+      const fileId = String(req.params.fileId);
+      const have = db.photoList(professional);
+      if (!have.includes(fileId)) return res.status(404).json({ ok: false, error: 'picture not found' });
+      const result = await dir.updateProfessional(professional.id, {
+        photoFileIds: [fileId, ...have.filter((f) => f !== fileId)],
+      });
+      res.json({ ok: true, professional: result.professional });
     }));
 
     // A service's own picture - the room, the table, an example of the work.
@@ -963,6 +1003,17 @@ function createServer({
       const id = await db.putFile(name || 'foto.jpg', mimeType || 'image/jpeg', Buffer.from(base64, 'base64'));
       const result = await dir.updateService(service.id, { photoFileId: id });
       res.json({ ok: true, photoFileId: id, service: result.service });
+    }));
+
+    /** A picture of the place - the entrance, so a customer finds the door. */
+    app.post('/api/studio/locations/:id/photo', safe(async (req, res) => {
+      const location = dir.getLocation(String(req.params.id));
+      if (!location) return res.status(404).json({ ok: false, error: 'location not found' });
+      const { name, mimeType, base64 } = req.body || {};
+      if (!base64) return res.status(400).json({ ok: false, error: 'base64 required' });
+      const id = await db.putFile(name || 'foto.jpg', mimeType || 'image/jpeg', Buffer.from(base64, 'base64'));
+      const result = await dir.updateLocation(location.id, { photoFileId: id });
+      res.json({ ok: true, photoFileId: id, location: result.location });
     }));
 
     app.get('/api/studio/photo/:fileId', safe(async (req, res) => {

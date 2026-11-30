@@ -60,6 +60,11 @@ function formHtml(l) {
     <div class="field"><label>${t('l_name')}</label><input type="text" id="f_name" value="${esc(l?.name || '')}"></div>
     <div class="field"><label>${t('l_address')}</label><input type="text" id="f_address" value="${esc(l?.address || '')}"></div>
     <div class="field"><label class="check"><input type="checkbox" id="f_active" ${l?.active !== false ? 'checked' : ''}> ${t('active')}</label></div>
+    <div class="field"><label>${t('photo')}</label>
+      <p class="help">${t('l_photo_help')}</p>
+      <input type="file" id="f_photo" accept="image/*">
+      ${l?.photoFileId ? `<div class="gallery"><figure><img src="/api/studio/photo/${esc(l.photoFileId)}" alt=""></figure></div>` : ''}
+    </div>
     <div class="actions inline">
       <button class="primary" id="f_save">${t('save')}</button>
       <button class="ghost" id="f_cancel">${t('reset')}</button>
@@ -88,6 +93,18 @@ async function save() {
     ? await api(`/api/studio/locations/${encodeURIComponent(editingId)}`, { method: 'PATCH', body: patch })
     : await api('/api/studio/locations', { method: 'POST', body: patch });
   if (!res.ok) { $('f_msg').textContent = ''; $('alerts').innerHTML = `<p class="banner err">${esc(res.error || t('save_err'))}</p>`; return; }
+
+  const file = $('f_photo').files[0];
+  if (file) {
+    const base64 = await fileToBase64(file);
+    const up = await api(`/api/studio/locations/${encodeURIComponent(res.location.id)}/photo`,
+      { method: 'POST', body: { name: file.name, mimeType: file.type, base64 } });
+    if (!up.ok) {
+      $('f_msg').textContent = '';
+      $('alerts').innerHTML = `<p class="banner err">${esc(up.error || t('save_err'))}</p>`;
+      return;
+    }
+  }
   $('alerts').innerHTML = '';
   closeForm();
   refresh();

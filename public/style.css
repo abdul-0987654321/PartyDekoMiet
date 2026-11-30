@@ -657,3 +657,22 @@ button.primary[aria-busy="true"]::after { color: #fff; }
 @media (prefers-reduced-motion: reduce) {
   * { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+/* ── A professional's gallery ─────────────────────────────────────────────
+   Several pictures each, the first one being the one the bot actually sends.
+   The main one is ringed rather than only labelled, so which is which is
+   obvious before reading anything.                                        */
+.gallery { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+.gallery figure { margin: 0; width: 126px; }
+.gallery img {
+  display: block; width: 126px; height: 126px; object-fit: cover;
+  border-radius: 10px; background: var(--in); border: 2px solid transparent;
+}
+.gallery figure.main img { border-color: var(--ok); }
+.gallery figcaption {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 6px; margin-top: 5px; font-size: 11.5px;
+}
+.gallery figcaption .pill { padding: 1px 7px; font-size: 10.5px; }
+.gallery .link { font-size: 11.5px; padding: 0; }
+.gallery .link.danger { color: var(--err); }

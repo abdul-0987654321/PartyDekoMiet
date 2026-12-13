@@ -9,8 +9,12 @@
  * rather than batched, because losing them costs the owner a QR scan.
  */
 
-const { initAuthCreds, BufferJSON, proto } = require('@itsliaaa/baileys');
+const { initAuthCreds, BufferJSON, proto, makeCacheableSignalKeyStore } = require('@itsliaaa/baileys');
+const pino = require('pino');
 const db = require('../store/db');
+const log = require('../log');
+
+const silentLogger = pino({ level: 'silent' });
 
 /**
  * Every WhatsApp number shares this one `session` table, so each number's rows
@@ -22,37 +26,52 @@ const { keyPrefix, ownedBy } = require('./session-keys');
 
 const read = (key, business) => {
   const row = db.get('session', keyPrefix(business) + key);
-  return row?.value ? JSON.parse(row.value, BufferJSON.reviver) : null;
+  if (!row?.value) return null;
+  try {
+    return JSON.parse(row.value, BufferJSON.reviver);
+  } catch (err) {
+    log.warn(`Corrupt session row "${keyPrefix(business) + key}", ignoring: ${err.message}`);
+    return null;
+  }
 };
 const write = (key, value, business) =>
   db.put('session', { key: keyPrefix(business) + key, value: JSON.stringify(value, BufferJSON.replacer) });
 
-/** @param {'party'|'studio'} [business] defaults to 'party' - existing callers are unaffected. */
-function useSheetAuthState(business = 'party') {
+/**
+ * @param {string} [business] defaults to 'party' - existing callers are unaffected.
+ * @param {object} [opts]
+ * @param {object} [opts.logger] pino logger passed to makeCacheableSignalKeyStore
+ * @param {boolean} [opts.cacheKeys] wraps keys in makeCacheableSignalKeyStore (default true)
+ */
+function useSheetAuthState(business = 'party', { logger = silentLogger, cacheKeys = true } = {}) {
   const creds = read('creds', business) || initAuthCreds();
+  const rawKeys = {
+    get: async (type, ids) => {
+      const data = {};
+      for (const id of ids) {
+        let value = read(`${type}-${id}`, business);
+        if (type === 'app-state-sync-key' && value) {
+          value = proto.Message.AppStateSyncKeyData.fromObject(value);
+        }
+        data[id] = value;
+      }
+      return data;
+    },
+    set: async (data) => {
+      for (const type in data) {
+        for (const id in data[type]) {
+          const value = data[type][id];
+          if (value) write(`${type}-${id}`, value, business);
+          else db.remove('session', keyPrefix(business) + `${type}-${id}`);
+        }
+      }
+    },
+  };
+
   return {
     state: {
       creds,
-      keys: {
-        get: async (type, ids) => {
-          const data = {};
-          for (const id of ids) {
-            let value = read(`${type}-${id}`, business);
-            if (type === 'app-state-sync-key' && value) value = proto.Message.AppStateSyncKeyData.fromObject(value);
-            data[id] = value;
-          }
-          return data;
-        },
-        set: async (data) => {
-          for (const type in data) {
-            for (const id in data[type]) {
-              const value = data[type][id];
-              if (value) write(`${type}-${id}`, value, business);
-              else db.remove('session', keyPrefix(business) + `${type}-${id}`);
-            }
-          }
-        },
-      },
+      keys: cacheKeys ? makeCacheableSignalKeyStore(rawKeys, logger) : rawKeys,
     },
     saveCreds: async () => {
       write('creds', creds, business);
@@ -69,8 +88,23 @@ async function clearSession(business = 'party') {
   await db.flush();
 }
 
+/** True ONLY when a completed QR/pairing login is stored (`me` and `account` both present). */
 function hasSession(business = 'party') {
-  return Boolean(read('creds', business)?.me);
+  const creds = read('creds', business);
+  return Boolean(creds?.me && creds?.account);
 }
 
-module.exports = { useSheetAuthState, clearSession, hasSession, keyPrefix, ownedBy };
+/** True when a pairing attempt aborted before completion (`me` set without `account`). */
+function hasUnfinishedPairing(business = 'party') {
+  const creds = read('creds', business);
+  return Boolean(creds?.me && !creds?.account);
+}
+
+module.exports = {
+  useSheetAuthState,
+  clearSession,
+  hasSession,
+  hasUnfinishedPairing,
+  keyPrefix,
+  ownedBy,
+};

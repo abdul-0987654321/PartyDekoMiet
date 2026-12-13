@@ -38,6 +38,7 @@ const config = {
     typingMinMs: num(process.env.TYPING_MIN_MS, 2000),
     typingMaxMs: num(process.env.TYPING_MAX_MS, 5000),
     maxMsgsPerChatPerHour: num(process.env.MAX_MSGS_PER_CHAT_PER_HOUR, 30),
+    startDelayMs: num(process.env.WHATSAPP_START_DELAY_MS, process.env.RENDER ? 25000 : 0),
   },
 
   calendar: {
@@ -73,7 +74,9 @@ const config = {
   web: {
     port: num(process.env.PORT, 3000),
     dashboardPassword: process.env.DASHBOARD_PASSWORD || '',
-    publicUrl: (process.env.PUBLIC_URL || '').replace(/\/+$/, ''),
+    publicUrl: (process.env.PUBLIC_URL || process.env.SELF_PING_URL || process.env.RENDER_EXTERNAL_URL || '').replace(/\/+$/, ''),
+    selfPingEnabled: bool(process.env.SELF_PING_ENABLED, true),
+    selfPingIntervalMs: num(process.env.SELF_PING_INTERVAL_MS, 4 * 60 * 1000),
   },
 
   knowledge: {

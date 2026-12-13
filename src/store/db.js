@@ -332,9 +332,19 @@ function fromFlat(table, row) {
 // ---------- public API ----------
 
 async function init(b) {
+  if (timer) {
+    clearTimeout(timer);
+    timer = null;
+  }
+  while (flushing) await flushing;
   backend = b;
   const data = await backend.load(Object.keys(TABLES));
+  for (const t of Object.keys(TABLES)) {
+    queue[t].upsert.clear();
+    queue[t].remove.clear();
+  }
   for (const [table, rows] of Object.entries(data)) {
+    if (!cache[table]) continue;
     cache[table].clear();
     for (const row of rows) {
       try {
@@ -348,6 +358,34 @@ async function init(b) {
   log.info(
     `Loaded from ${backend.name}: ` + Object.keys(TABLES).map((t) => `${t}=${cache[t].size}`).join(', ')
   );
+}
+
+/**
+ * Re-reads one or more tables from the backend (for example `['session']`
+ * after the deploy handover delay so the new container sees final Signal keys
+ * flushed by the previous instance), preserving any un-flushed local writes.
+ */
+async function reload(tables = Object.keys(TABLES)) {
+  if (!backend) return;
+  while (flushing) await flushing;
+  const target = (Array.isArray(tables) ? tables : [tables]).filter((t) => TABLES[t]);
+  if (!target.length) return;
+  const data = await backend.load(target);
+  for (const table of target) {
+    const rows = data[table] || [];
+    cache[table].clear();
+    for (const row of rows) {
+      try {
+        const rec = fromFlat(table, row);
+        if (rec) cache[table].set(keyOf(table, rec), rec);
+      } catch (err) {
+        log.warn(`Skipping unreadable ${table} row on reload: ${err.message}`);
+      }
+    }
+    for (const [k, r] of queue[table].upsert) cache[table].set(k, r);
+    for (const k of queue[table].remove) cache[table].delete(k);
+  }
+  log.info(`Reloaded from ${backend.name}: ` + target.map((t) => `${t}=${cache[t].size}`).join(', '));
 }
 
 function get(table, key) {
@@ -396,17 +434,14 @@ function schedule() {
     timer = null;
     void flush();
   }, FLUSH_DELAY_MS);
+  timer.unref?.();
 }
 
 function pendingCount() {
   return Object.values(queue).reduce((n, q) => n + q.upsert.size + q.remove.size, 0);
 }
 
-/** Sends all queued changes. Safe to call concurrently; resolves when everything queued so far is written. */
-async function flush() {
-  while (flushing) await flushing; // one request at a time keeps writes in order
-  if (!backend || pendingCount() === 0) return;
-
+async function flushOnce() {
   const ops = [];
   const sent = {};
   for (const table of Object.keys(TABLES)) {
@@ -422,12 +457,14 @@ async function flush() {
       remove: Array.from(sent[table].remove),
     });
   }
+  if (!ops.length) return null;
 
   flushing = (async () => {
     try {
       await backend.write(ops);
       lastFlushAt = new Date().toISOString();
       lastFlushError = null;
+      return null;
     } catch (err) {
       lastFlushError = err.message;
       log.error(`Saving to ${backend.name} failed, will retry: ${err.message}`);
@@ -438,13 +475,42 @@ async function flush() {
         for (const k of s.remove) if (!q.upsert.has(k) && !q.remove.has(k)) q.remove.add(k);
       }
       setTimeout(schedule, 5000).unref?.();
+      return err;
     }
   })();
   try {
-    await flushing;
+    return await flushing;
   } finally {
     flushing = null;
   }
+}
+
+/**
+ * Sends all queued changes. Safe to call concurrently; resolves when everything
+ * queued so far is written. Shutdown passes `{ retries: 3, throwOnError: true }`
+ * so transient Sheets errors are retried before exiting.
+ */
+async function flush({ retries = 0, retryDelayMs = 1000, throwOnError = false } = {}) {
+  if (timer) {
+    clearTimeout(timer);
+    timer = null;
+  }
+  while (flushing) await flushing; // one request at a time keeps writes in order
+  if (!backend || pendingCount() === 0) return;
+
+  let lastErr = null;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    if (attempt > 0 && retryDelayMs > 0) {
+      await new Promise((r) => setTimeout(r, retryDelayMs * attempt));
+    }
+    lastErr = await flushOnce();
+    if (!lastErr || pendingCount() === 0) return;
+  }
+  if (lastErr && throwOnError) throw lastErr;
+}
+
+function isInitialized() {
+  return Boolean(backend);
 }
 
 function status() {
@@ -460,6 +526,6 @@ async function getFile(id) {
 }
 
 module.exports = {
-  TABLES, init, get, all, put, remove, flush, status, putFile, getFile, photoList,
+  TABLES, init, reload, isInitialized, get, all, put, remove, flush, status, putFile, getFile, photoList,
   _toFlat: toFlat, _fromFlat: fromFlat,
 };

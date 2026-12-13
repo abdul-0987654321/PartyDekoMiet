@@ -37,17 +37,45 @@ const { createRouter } = require('./whatsapp/router');
 const { createVoice } = require('./voice');
 const whatsapp = require('./whatsapp/client');
 const { createWhatsAppClient } = require('./whatsapp/client');
+const { hasSession } = require('./whatsapp/auth-state');
+const { waitForDeployHandover } = require('./whatsapp/handover');
 const { createServer } = require('./http/server');
+const { startKeepAlive } = require('./http/keepalive');
 
 const state = {
   startedAt: new Date().toISOString(),
   ready: false,
+  storageReady: false,
   storageError: null,
   storageWarning: null,
   knowledge: null,
   calendarError: null,
   bootError: null,
 };
+
+let shuttingDown = false;
+let keepAlive = null;
+let handoverPromise = null;
+
+/**
+ * Ensures the deploy handover delay and `session` table reload run at most
+ * once per startup whenever any active line already has a stored session.
+ */
+function ensureDeployHandover(businesses) {
+  if (handoverPromise) return handoverPromise;
+  const hasStored = () => businesses.some((id) => hasSession(id));
+  if (!hasStored()) {
+    return Promise.resolve({ waited: false, reloaded: false, aborted: false });
+  }
+  handoverPromise = waitForDeployHandover({
+    delayMs: config.whatsapp.startDelayMs,
+    hasStoredSession: hasStored,
+    reloadSession: () => db.reload(['session']),
+    isShuttingDown: () => shuttingDown,
+    log,
+  });
+  return handoverPromise;
+}
 
 const runtime = { agent: null, voice: null, calendar: null, bookings: null, router: null, notify: null, services: {} };
 
@@ -83,6 +111,7 @@ async function connectStorage() {
     try {
       await db.init(backend);
       state.storageError = null;
+      state.storageReady = true;
       return;
     } catch (err) {
       state.storageError = `Google Sheet storage failed: ${err.message}`;
@@ -207,7 +236,12 @@ async function boot() {
   log.info('Boot complete.');
 
   // 6. Connect WhatsApp last: everything it needs is now in place.
-  await whatsapp.start();
+  const allLineIds = ['party', 'studio', ...lines.active().filter((l) => !l.builtIn).map((l) => l.id)];
+  if (hasSession('party')) {
+    const handover = await ensureDeployHandover(allLineIds);
+    if (handover.aborted) return;
+  }
+  if (!shuttingDown) await whatsapp.start();
 }
 
 /**
@@ -335,7 +369,11 @@ async function bootStudio() {
     log.info('[studio] Boot complete.');
 
     // Connect the Studio's own WhatsApp number last, same as Party.
-    await studioWhatsapp.start();
+    const studioLineIds = ['studio', ...lines.active().filter((l) => !l.builtIn).map((l) => l.id)];
+    const handover = await ensureDeployHandover(studioLineIds);
+    if (!handover.aborted && !shuttingDown) {
+      await studioWhatsapp.start();
+    }
   } catch (err) {
     // Never let a Studio boot problem take Party down with it.
     studioState.bootError = err.message;
@@ -464,7 +502,9 @@ async function bootLines() {
   if (!extra.length) return;
   log.info(`Starting ${extra.length} more WhatsApp number(s) for the professionals.`);
   for (const [i, line] of extra.entries()) {
+    if (shuttingDown) break;
     if (i) await new Promise((r) => setTimeout(r, LINE_START_GAP_MS));
+    if (shuttingDown) break;
     await bootLine(line);
   }
 }
@@ -477,26 +517,36 @@ const app = createServer({
 const server = app.listen(config.web.port, () => {
   log.info(`HTTP listening on port ${config.web.port} (env ${config.env}, tz ${config.tz})`);
   if (!config.web.dashboardPassword) log.warn('DASHBOARD_PASSWORD is not set - the dashboard cannot be opened.');
+  keepAlive = startKeepAlive({
+    url: config.web.publicUrl,
+    intervalMs: config.web.selfPingIntervalMs,
+    enabled: config.web.selfPingEnabled,
+    log,
+  });
   boot()
     .catch((err) => {
       state.bootError = err.message;
       log.error(`Boot failed: ${err.stack || err.message}`);
     })
     .finally(() => {
+      if (!state.storageReady || shuttingDown) return;
       // Studio boots after Party is fully up, and never on Party's own promise
       // chain, so nothing it does can delay or fail Party's boot. The
       // professionals' numbers come after the Studio, because they build their
       // agents from its knowledge pack.
-      void bootStudio().then(() => bootLines());
+      void bootStudio().then(() => {
+        if (!shuttingDown) return bootLines();
+      });
     });
 });
 
-let shuttingDown = false;
 async function shutdown(signal) {
   if (shuttingDown) return;
   shuttingDown = true;
-  log.info(`${signal} received - saving data and shutting down.`);
+  log.info(`${signal} received - stopping HTTP, detaching WhatsApp, and flushing storage.`);
+  keepAlive?.stop();
   server.close();
+  server.closeIdleConnections?.();
   try {
     await whatsapp.stop();
   } catch (err) {
@@ -515,8 +565,8 @@ async function shutdown(signal) {
     }
   }
   try {
-    await db.flush();
-    log.info('All data saved.');
+    await db.flush({ retries: 3, retryDelayMs: 1000, throwOnError: true });
+    log.info('All data and Signal keys saved.');
   } catch (err) {
     log.error(`Final save failed: ${err.message}`);
   }

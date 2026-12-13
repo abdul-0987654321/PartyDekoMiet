@@ -20,10 +20,9 @@
 const baileys = require('@itsliaaa/baileys');
 
 const {
-  default: makeWASocket,
+  default: baileysMakeWASocket,
   DisconnectReason,
   fetchLatestBaileysVersion,
-  makeCacheableSignalKeyStore,
   downloadMediaMessage,
 } = baileys;
 
@@ -31,7 +30,12 @@ const QRCode = require('qrcode');
 const pino = require('pino');
 const log = require('../log');
 const settings = require('../settings');
-const { useSheetAuthState, clearSession, hasSession } = require('./auth-state');
+const {
+  useSheetAuthState: defaultUseSheetAuthState,
+  clearSession: defaultClearSession,
+  hasSession: defaultHasSession,
+  hasUnfinishedPairing: defaultHasUnfinishedPairing,
+} = require('./auth-state');
 const { resolveWaVersion, isOlderThan } = require('./wa-version');
 const db = require('../store/db');
 const { browserTriple, deviceLabel } = require('./device');
@@ -49,8 +53,19 @@ const baileysLogger = pino({ level: 'silent' });
  * @param {string} [business] line id: 'party', 'studio', or 'pro-<name>' for a
  *   professional's own number. Defaults to 'party' - existing callers are
  *   unaffected. See src/lines.js.
+ * @param {object} [deps] optional dependency overrides for unit testing
  */
-function createWhatsAppClient(business = 'party') {
+function createWhatsAppClient(business = 'party', deps = {}) {
+  const makeWASocket = deps.makeWASocket || baileysMakeWASocket;
+  const useSheetAuthState = deps.useSheetAuthState || defaultUseSheetAuthState;
+  const clearSession = deps.clearSession || defaultClearSession;
+  const hasSession = deps.hasSession || defaultHasSession;
+  const hasUnfinishedPairing = deps.hasUnfinishedPairing || defaultHasUnfinishedPairing;
+  const connectWatchdogMs = deps.connectWatchdogMs ?? 60000;
+  const restartDelayMs = deps.restartDelayMs ?? 500;
+  const loggedOutDelayMs = deps.loggedOutDelayMs ?? 1000;
+  const reconnectBaseMs = deps.reconnectBaseMs ?? 2000;
+  const reconnectCapMs = deps.reconnectCapMs ?? 60000;
   const logTag = business === 'party' ? '' : `[${business}] `;
   // Recomputed per connection attempt: a socket that is about to be linked by
   // pairing code has to present a browser name WhatsApp recognises, which is
@@ -97,15 +112,32 @@ function createWhatsAppClient(business = 'party') {
   }
 
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  const CONNECT_WATCHDOG_MS = 60000;
-  // A rejected handshake (e.g. code 405) used to retry forever, capped at one try
-  // per 60s. Over a day that is 1000+ fresh-login attempts hammering WhatsApp's
-  // servers from the same IP/number, which looks like abuse and likely makes a
-  // transient block worse instead of letting it clear. After this many CONSECUTIVE
-  // failed attempts (reset by any real progress: a QR shown, a connect, or the
-  // owner clicking "Connect"/"Re-link" by hand), automatic retries stop and the
-  // dashboard asks for a manual retry instead.
-  const MAX_AUTO_RECONNECTS = 10;
+  let watchdogTimer = null;
+  let reconnectTimer = null;
+  let pendingCredsSave = null;
+
+  function clearWatchdog() {
+    if (watchdogTimer) {
+      clearTimeout(watchdogTimer);
+      watchdogTimer = null;
+    }
+  }
+
+  function clearReconnect() {
+    if (reconnectTimer) {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
+  }
+
+  function scheduleTimer(fn, delayMs) {
+    clearReconnect();
+    reconnectTimer = setTimeout(() => {
+      reconnectTimer = null;
+      fn();
+    }, delayMs);
+    reconnectTimer.unref?.();
+  }
 
   /**
    * Which protocol version to announce. The whole 405 story and the ordering
@@ -139,6 +171,7 @@ function createWhatsAppClient(business = 'party') {
   }
 
   async function resolveVersion() {
+    if (deps.resolveVersion) return deps.resolveVersion();
     const { version } = await resolveWaVersion({
       fetchWaWeb: fetchLatestWaWebVersion,
       fetchBaileys: fetchLatestBaileysVersion,
@@ -273,9 +306,10 @@ function createWhatsAppClient(business = 'party') {
     return typeof jid === 'string' && (jid.endsWith('@s.whatsapp.net') || jid.endsWith('@lid'));
   }
 
-  function detachSocket() {
-    const sock = runtime.sock;
-    runtime.sock = null;
+  function detachSocket(sockToDetach = null) {
+    clearWatchdog();
+    const sock = sockToDetach || runtime.sock;
+    if (sock && runtime.sock === sock) runtime.sock = null;
     if (!sock) return;
     try { sock.ev.removeAllListeners(); } catch {}
     try { sock.end(undefined); } catch {}
@@ -283,25 +317,12 @@ function createWhatsAppClient(business = 'party') {
 
   function scheduleReconnect(reason) {
     runtime.reconnectAttempts += 1;
-    if (runtime.reconnectAttempts > MAX_AUTO_RECONNECTS) {
-      runtime.status = 'blocked';
-      runtime.lastDisconnect = {
-        at: new Date().toISOString(),
-        code: runtime.lastDisconnect?.code ?? null,
-        message: `${reason} — ${runtime.reconnectAttempts - 1} attempts in a row rejected. Automatic retries stopped so the number doesn't get flagged further. Wait a few hours, then click "Connect" to try again.`,
-      };
-      log.error(
-        `${logTag}WhatsApp rejected ${runtime.reconnectAttempts - 1} connection attempts in a row (${reason}). ` +
-          'Stopping automatic retries - click "Connect" on the dashboard to try again after a few hours.'
-      );
-      return;
-    }
     runtime.status = 'reconnecting';
-    const delay = Math.min(60000, 2000 * runtime.reconnectAttempts);
+    const delay = Math.min(reconnectCapMs, reconnectBaseMs * runtime.reconnectAttempts);
     log.warn(`${logTag}WhatsApp disconnected (${reason}). Reconnecting in ${delay / 1000}s (attempt ${runtime.reconnectAttempts})`);
-    setTimeout(() => {
+    scheduleTimer(() => {
       if (!runtime.stopping) void start(true);
-    }, delay).unref?.();
+    }, delay);
   }
 
   /**
@@ -309,18 +330,28 @@ function createWhatsAppClient(business = 'party') {
    * scheduler's own setTimeout. Any other caller (dashboard "Connect"/"Re-link",
    * boot, a pairing retry, or the post-QR-scan restart WhatsApp itself asks for)
    * means real progress or a deliberate manual attempt, so the failure counter
-   * resets - that's what lets the owner break out of a "blocked" state by hand.
+   * resets.
    */
   async function start(auto = false) {
-    if (runtime.starting) return { ok: false, message: 'Verbindung wird bereits aufgebaut…' };
-    if (isConnected()) return { ok: true, message: 'Bereits verbunden.' };
+    if (runtime.starting) return { ok: false, message: 'Connection is already starting…' };
+    if (isConnected()) return { ok: true, message: 'Already connected.' };
+    if (!deps.useSheetAuthState && typeof db.isInitialized === 'function' && !db.isInitialized()) {
+      const message = 'Persistent storage is not initialized yet; refusing to start WhatsApp.';
+      log.warn(`${logTag}${message}`);
+      return { ok: false, message };
+    }
     if (!auto) runtime.reconnectAttempts = 0;
+    clearReconnect();
     runtime.starting = true;
     runtime.stopping = false;
     runtime.status = 'starting';
     try {
       detachSocket();
-      const { state, saveCreds } = useSheetAuthState(business);
+      if (hasUnfinishedPairing(business)) {
+        log.warn(`${logTag}Aborted pairing session detected (me without account); clearing session before connecting.`);
+        await clearSession(business);
+      }
+      const { state, saveCreds } = useSheetAuthState(business, { logger: baileysLogger });
       const deviceTriple = currentTriple();
       const version = await resolveVersion();
       log.info(
@@ -329,7 +360,7 @@ function createWhatsAppClient(business = 'party') {
       );
       const sock = makeWASocket({
         ...(version ? { version } : {}),
-        auth: { creds: state.creds, keys: makeCacheableSignalKeyStore(state.keys, baileysLogger) },
+        auth: { creds: state.creds, keys: state.keys },
         logger: baileysLogger,
         // See device.js: the first slot must be a real OS name or pairing by
         // phone number is rejected, however harmless a custom one looks.
@@ -342,20 +373,33 @@ function createWhatsAppClient(business = 'party') {
       runtime.sock = sock;
 
       // Baileys can hang silently when the WebSocket never opens (no error, no close event).
-      // If we have neither a QR code nor a connection after a minute, tear down and retry.
-      setTimeout(() => {
+      // If we have neither a QR code nor a connection after ~60s, tear down and retry.
+      clearWatchdog();
+      watchdogTimer = setTimeout(() => {
+        watchdogTimer = null;
         if (runtime.sock === sock && runtime.status === 'starting') {
-          runtime.lastDisconnect = { at: new Date().toISOString(), code: null, message: 'Verbindungsaufbau hängt (Timeout)' };
-          detachSocket();
+          runtime.lastDisconnect = { at: new Date().toISOString(), code: null, message: 'Connection handshake timed out' };
+          detachSocket(sock);
           scheduleReconnect('connect timeout');
         }
-      }, CONNECT_WATCHDOG_MS).unref?.();
+      }, connectWatchdogMs);
+      watchdogTimer.unref?.();
 
-      sock.ev.on('creds.update', saveCreds);
+      sock.ev.on('creds.update', () => {
+        if (runtime.sock !== sock) return;
+        const savePromise = Promise.resolve()
+          .then(() => saveCreds())
+          .catch((err) => log.error(`${logTag}Saving credentials failed: ${err.message}`))
+          .finally(() => {
+            if (pendingCredsSave === savePromise) pendingCredsSave = null;
+          });
+        pendingCredsSave = savePromise;
+      });
 
       sock.ev.on('connection.update', async ({ connection, lastDisconnect, qr }) => {
         if (runtime.sock !== sock) return; // event from an old socket
         if (qr) {
+          clearWatchdog();
           // Real progress: the handshake got far enough for WhatsApp to hand us a
           // QR, so the consecutive-failure counter no longer applies.
           runtime.reconnectAttempts = 0;
@@ -388,6 +432,7 @@ function createWhatsAppClient(business = 'party') {
           }
         }
         if (connection === 'open') {
+          clearWatchdog();
           runtime.status = 'connected';
           runtime.qrDataUrl = null;
           runtime.pairingRequest = null;
@@ -411,9 +456,28 @@ function createWhatsAppClient(business = 'party') {
           runtime.lastDisconnect = { at: new Date().toISOString(), code: code ?? null, message };
           runtime.qrDataUrl = null;
           runtime.connectedAt = null;
-          detachSocket();
+          // Detach and remove all listeners from the closed socket before handling the close reason.
+          detachSocket(sock);
           if (runtime.stopping) {
             runtime.status = 'stopped';
+            return;
+          }
+          if (code === DisconnectReason.connectionReplaced) {
+            // Another instance (e.g. the new Render deploy) took over this session — don't fight it.
+            runtime.status = 'replaced';
+            log.warn(`${logTag}WhatsApp connection replaced by another instance; not reconnecting.`);
+            return;
+          }
+          if (code === DisconnectReason.loggedOut) {
+            log.warn(`${logTag}WhatsApp session logged out (device removed). Clearing stored session — scan a new QR on the dashboard.`);
+            await clearSession(business);
+            runtime.me = null;
+            runtime.pairingRequest = null;
+            runtime.pairingCode = null;
+            runtime.reconnectAttempts = 0;
+            scheduleTimer(() => {
+              if (!runtime.stopping) void start();
+            }, loggedOutDelayMs);
             return;
           }
           // A pairing code only lives as long as the socket that issued it. If
@@ -427,28 +491,18 @@ function createWhatsAppClient(business = 'party') {
             );
             runtime.pairingCode = null;
             runtime.pairingError = null;
-            if (code === DisconnectReason.loggedOut) await clearSession(business);
             runtime.reconnectAttempts = 0;
-            setTimeout(() => void start(), 1000).unref?.();
-            return;
-          }
-
-          if (code === DisconnectReason.loggedOut) {
-            log.warn(`${logTag}WhatsApp session logged out (device removed). Clearing stored session — scan a new QR on the dashboard.`);
-            await clearSession(business);
-            runtime.reconnectAttempts = 0;
-            setTimeout(() => void start(), 1000).unref?.();
-            return;
-          }
-          if (code === DisconnectReason.connectionReplaced) {
-            // Another instance (e.g. the new Render deploy) took over this session — don't fight it.
-            runtime.status = 'replaced';
-            log.warn(`${logTag}WhatsApp connection replaced by another instance; not reconnecting.`);
+            scheduleTimer(() => {
+              if (!runtime.stopping) void start();
+            }, loggedOutDelayMs);
             return;
           }
           if (code === DisconnectReason.restartRequired) {
             log.info(`${logTag}WhatsApp requested a restart (normal after QR scan). Reconnecting now.`);
-            setTimeout(() => void start(), 500).unref?.();
+            runtime.reconnectAttempts = 0;
+            scheduleTimer(() => {
+              if (!runtime.stopping) void start();
+            }, restartDelayMs);
             return;
           }
           scheduleReconnect(`code ${code ?? '?'}: ${message}`);
@@ -456,6 +510,7 @@ function createWhatsAppClient(business = 'party') {
       });
 
       sock.ev.on('messages.upsert', ({ type, messages }) => {
+        if (runtime.sock !== sock) return; // event from an old socket
         if (type !== 'notify') return;
         for (const msg of messages || []) {
           const jid = msg.key?.remoteJid;
@@ -517,8 +572,10 @@ function createWhatsAppClient(business = 'party') {
     // can never work. Asking for a code is always a deliberate re-link, so
     // dropping the stored session here is what they asked for.
     runtime.stopping = true;
+    clearReconnect();
     detachSocket();
     await clearSession(business);
+    runtime.me = null;
     runtime.stopping = false;
     runtime.reconnectAttempts = 0;
 
@@ -537,7 +594,11 @@ function createWhatsAppClient(business = 'party') {
 
   async function stop() {
     runtime.stopping = true;
+    clearReconnect();
     detachSocket();
+    if (pendingCredsSave) {
+      try { await pendingCredsSave; } catch {}
+    }
     runtime.status = 'stopped';
     runtime.qrDataUrl = null;
     runtime.connectedAt = null;
@@ -554,6 +615,7 @@ function createWhatsAppClient(business = 'party') {
     }
     await stop();
     await clearSession(business);
+    runtime.me = null;
     runtime.stopping = false;
     return start();
   }
@@ -573,6 +635,7 @@ function createWhatsAppClient(business = 'party') {
     }
     await stop();
     await clearSession(business);
+    runtime.me = null;
   }
 
   return {
